@@ -1,0 +1,197 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated inspector profile document storing non-sensitive display metadata.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Inspector display name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254,
+          "description": "Private inspector email (strictly owner-readable only)."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 512,
+          "description": "Optional avatar URL."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest sign-in profile sync."
+        }
+      },
+      "required": ["uid", "displayName", "email", "photoURL", "createdAt", "updatedAt"]
+    },
+    "InspectionRecord": {
+      "title": "InspectionRecord",
+      "description": "Compact cloud-synced produce freshness inspection record (no base64 blobs).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique inspection identifier matching document ID."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the inspector who created the record."
+        },
+        "sampleName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Human-readable lot or uploaded filename."
+        },
+        "produceType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Identified fruit or vegetable category."
+        },
+        "freshness": {
+          "type": "string",
+          "enum": ["Fresh", "Rotten", "Uncertain"],
+          "description": "Primary freshness classification."
+        },
+        "predictedClass": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Combined freshness and produce label."
+        },
+        "confidence": {
+          "type": "number",
+          "description": "Normalized confidence score between 0.0 and 1.0."
+        },
+        "surfaceQualityScore": {
+          "type": "number",
+          "description": "Integer surface integrity index between 0 and 100."
+        },
+        "actionDisposition": {
+          "type": "string",
+          "enum": ["Approve for Sale", "Inspect Manually", "Quarantine / Reject"],
+          "description": "Recommended quality-control disposition."
+        },
+        "shelfLifeEstimate": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Estimated remaining usable shelf life."
+        },
+        "storageRecommendation": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Cold-chain handling guidance."
+        },
+        "visualIndicators": {
+          "type": "array",
+          "description": "Up to 6 concise visual evidence findings."
+        },
+        "topClasses": {
+          "type": "array",
+          "description": "Up to 5 candidate class probability entries."
+        },
+        "attentionRegions": {
+          "type": "array",
+          "description": "Up to 6 normalized Grad-CAM attention regions."
+        },
+        "inferenceMs": {
+          "type": "number",
+          "description": "Server classification latency in milliseconds."
+        },
+        "mimeType": {
+          "type": "string",
+          "enum": ["image/jpeg", "image/png", "image/webp"],
+          "description": "Validated image MIME type."
+        },
+        "decodedBytes": {
+          "type": "number",
+          "description": "Validated decoded image byte length."
+        },
+        "modelUsed": {
+          "type": "string",
+          "maxLength": 64,
+          "description": "Model identifier used for classification."
+        },
+        "imageRefUrl": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Static studio asset path if applicable; empty for user uploads (never base64)."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Mutable inspector notes (lot, aisle, verification)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of initial inspection."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest notes update."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "sampleName",
+        "produceType",
+        "freshness",
+        "predictedClass",
+        "confidence",
+        "surfaceQualityScore",
+        "actionDisposition",
+        "shelfLifeEstimate",
+        "storageRecommendation",
+        "visualIndicators",
+        "topClasses",
+        "attentionRegions",
+        "inferenceMs",
+        "mimeType",
+        "decodedBytes",
+        "modelUsed",
+        "imageRefUrl",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated inspector profiles containing private email."
+    },
+    "/inspections/{inspectionId}": {
+      "schema": { "$ref": "#/entities/InspectionRecord" },
+      "description": "Owner-scoped produce freshness inspection logs synced across sessions."
+    }
+  }
+}

@@ -1,0 +1,180 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidArrayFirstString(arr, maxLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 180));
+    }
+
+    function isValidArrayFirstMap(arr, maxLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || arr[0] is map);
+    }
+
+    // Validation blueprint: UserProfile (strictly owner-isolated PII)
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && isValidString(data.displayName, 1, 120)
+        && isValidString(data.email, 3, 254)
+        && data.email == request.auth.token.email
+        && isValidString(data.photoURL, 0, 512)
+        && (data.photoURL == '' || data.photoURL.matches('^https://.*$'))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: InspectionRecord (no base64 blobs, strict bounds)
+    function isValidInspectionRecord(data, inspectionId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'sampleName', 'produceType', 'freshness',
+          'predictedClass', 'confidence', 'surfaceQualityScore',
+          'actionDisposition', 'shelfLifeEstimate', 'storageRecommendation',
+          'visualIndicators', 'topClasses', 'attentionRegions',
+          'inferenceMs', 'mimeType', 'decodedBytes', 'modelUsed',
+          'imageRefUrl', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'sampleName', 'produceType', 'freshness',
+          'predictedClass', 'confidence', 'surfaceQualityScore',
+          'actionDisposition', 'shelfLifeEstimate', 'storageRecommendation',
+          'visualIndicators', 'topClasses', 'attentionRegions',
+          'inferenceMs', 'mimeType', 'decodedBytes', 'modelUsed',
+          'imageRefUrl', 'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.id == inspectionId
+        && isValidId(data.id)
+        && data.id.size() >= 3
+        && isValidId(data.ownerId)
+        && isValidString(data.sampleName, 1, 120)
+        && isValidString(data.produceType, 1, 60)
+        && (data.freshness in ['Fresh', 'Rotten', 'Uncertain'])
+        && isValidString(data.predictedClass, 1, 80)
+        && data.confidence is number
+        && data.confidence >= 0.0
+        && data.confidence <= 1.0
+        && data.surfaceQualityScore is number
+        && data.surfaceQualityScore >= 0
+        && data.surfaceQualityScore <= 100
+        && (data.actionDisposition in ['Approve for Sale', 'Inspect Manually', 'Quarantine / Reject'])
+        && isValidString(data.shelfLifeEstimate, 0, 120)
+        && isValidString(data.storageRecommendation, 0, 300)
+        && isValidArrayFirstString(data.visualIndicators, 6)
+        && isValidArrayFirstMap(data.topClasses, 5)
+        && isValidArrayFirstMap(data.attentionRegions, 6)
+        && data.inferenceMs is number
+        && data.inferenceMs >= 0
+        && data.inferenceMs <= 300000
+        && (data.mimeType in ['image/jpeg', 'image/png', 'image/webp'])
+        && data.decodedBytes is number
+        && data.decodedBytes > 0
+        && data.decodedBytes <= 8388608
+        && isValidString(data.modelUsed, 1, 64)
+        && isValidString(data.imageRefUrl, 0, 300)
+        && (data.imageRefUrl == '' || data.imageRefUrl.matches('^/src/assets/images/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp)$'))
+        && isValidString(data.notes, 0, 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // /users/{userId}: strictly owner-only PII document
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']);
+
+      allow delete: if isVerified() && isValidId(userId) && isOwner(userId);
+    }
+
+    // /inspections/{inspectionId}: strictly owner-scoped records
+    match /inspections/{inspectionId} {
+      allow get: if isSignedIn()
+        && isValidId(inspectionId)
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isSignedIn()
+        && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerified()
+        && isValidId(inspectionId)
+        && incoming().ownerId == request.auth.uid
+        && isValidInspectionRecord(incoming(), inspectionId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(inspectionId)
+        && existing().ownerId == request.auth.uid
+        && isValidInspectionRecord(incoming(), inspectionId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update inspector notes only
+          incoming().diff(existing()).affectedKeys().hasOnly(['notes', 'updatedAt'])
+        );
+
+      allow delete: if isVerified()
+        && isValidId(inspectionId)
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}

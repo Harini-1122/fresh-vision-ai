@@ -1,0 +1,6 @@
+{
+  "name": "FreshVision AI",
+  "description": "Intelligent food freshness detection and quality inspection system with EfficientNet-B0 curriculum walkthrough, Grad-CAM visual explanations, downloadable PDF and CSV reports, and end-to-end validation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

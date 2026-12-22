@@ -1,0 +1,75 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-botanical: #0D6E4E;
+  --color-botanical-hover: #0A5A40;
+  --color-canvas: #F6F8F7;
+  --color-surface: #FFFFFF;
+  --color-hairline: #DDE2DF;
+  --color-ink: #111916;
+  --color-muted: #52605A;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+input[type="range"].fv-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  background: #D5DCD8;
+  border-radius: 9999px;
+  outline: none;
+}
+
+input[type="range"].fv-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #0D6E4E;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 1px 2px rgba(17, 25, 22, 0.25);
+  cursor: pointer;
+}
+
+input[type="range"].fv-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #0D6E4E;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 1px 2px rgba(17, 25, 22, 0.25);
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
