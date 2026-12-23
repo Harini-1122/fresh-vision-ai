@@ -6,7 +6,7 @@ FreshVision AI is a full-stack web application that identifies fruit and vegetab
 
 ## Live Application
 
-- **Working Frontend URL:** 
+- **Working Frontend URL:** https://freshvision-ai-1350.ai.studio/
 
 ## Features & Curriculum Coverage
 
